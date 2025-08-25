@@ -120,6 +120,7 @@ export interface Edge {
   kind: EdgeKind;
   strength: number; // [0..1]
   label?: string;
+  owner?: string;
 }
 
 /**
@@ -182,6 +183,7 @@ export interface EdgeRow {
   kind: string;
   strength: number;
   label?: string;
+  owner?: string;
 }
 
 export interface ContextRow {

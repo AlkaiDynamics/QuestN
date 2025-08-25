@@ -10,9 +10,12 @@ export class NodeService {
   /**
    * Creates a new NodeCard, TaskNode, or DecisionNode (atomic with transaction)
    */
-  static async createNode(nodeData: Partial<NodeCard | TaskNode | DecisionNode>): Promise<NodeCard | TaskNode | DecisionNode> {
+  static async createNode(nodeData: Partial<NodeCard | TaskNode | DecisionNode>, userId?: string): Promise<NodeCard | TaskNode | DecisionNode> {
     if (!nodeData.kinds) {
       throw new ValidationError('Node kinds are required');
+    }
+    if (!userId) {
+      throw new ValidationError('User ID is required for node creation');
     }
     const db = await getDb();
 
@@ -28,7 +31,7 @@ export class NodeService {
         tokens: nodeData.meta?.tokens,
         createdAt: new Date(),
         updatedAt: new Date(),
-        owner: nodeData.meta?.owner || 'system',
+        owner: userId,
         tags: nodeData.meta?.tags || [],
       },
       embeds: nodeData.embeds || [],
@@ -160,9 +163,12 @@ export class NodeService {
   /**
    * Updates a NodeCard by ID (atomic transaction, cache invalidation)
    */
-  static async updateNode(id: string, nodeData: Partial<NodeCard | TaskNode | DecisionNode>): Promise<NodeCard | TaskNode | DecisionNode> {
+  static async updateNode(id: string, nodeData: Partial<NodeCard | TaskNode | DecisionNode>, userId?: string): Promise<NodeCard | TaskNode | DecisionNode> {
     const db = await getDb();
     const existing = await this.getNodeById(id);
+    if (userId && existing.meta.owner !== userId) {
+      throw new ValidationError('Unauthorized: You do not own this node');
+    }
     const updatedNode: any = {
       ...existing,
       ...nodeData,
@@ -232,8 +238,12 @@ export class NodeService {
   /**
    * Deletes a NodeCard by ID (atomic, cache invalidation)
    */
-  static async deleteNode(id: string): Promise<void> {
+  static async deleteNode(id: string, userId?: string): Promise<void> {
     const db = await getDb();
+    const existing = await this.getNodeById(id);
+    if (userId && existing.meta.owner !== userId) {
+      throw new ValidationError('Unauthorized: You do not own this node');
+    }
     await db.run('BEGIN TRANSACTION');
     try {
       await db.run('DELETE FROM core_nodes WHERE id = ?', id);

@@ -9,16 +9,56 @@ const app = express();
 const PORT = process.env.PORT || 3002;
 
 // Middleware
-app.use(cors());
+app.use(cors({
+  origin: ['http://localhost:3000', 'https://your-frontend-domain.com'], // Whitelist specific origins
+  methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH'],
+  allowedHeaders: ['Content-Type', 'Authorization']
+}));
 app.use(express.json());
+
+// Rate limiting
+import rateLimit from 'express-rate-limit';
+const limiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: 100 // limit each IP to 100 requests per windowMs
+});
+app.use(limiter);
 
 // Initialize SQLite database
 setupDb();
 
 // Routes
+import { authMiddleware } from './middleware/authMiddleware';
+
+// Routes with authentication for data manipulation
 app.use('/nodes', nodesRoutes);
 app.use('/edges', edgesRoutes);
 app.use('/context', contextRoutes);
+
+// Apply auth middleware to specific HTTP methods for data manipulation
+app.use('/nodes', (req, res, next) => {
+  if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method)) {
+    authMiddleware(req, res, next);
+  } else {
+    next();
+  }
+});
+
+app.use('/edges', (req, res, next) => {
+  if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method)) {
+    authMiddleware(req, res, next);
+  } else {
+    next();
+  }
+});
+
+app.use('/context', (req, res, next) => {
+  if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method)) {
+    authMiddleware(req, res, next);
+  } else {
+    next();
+  }
+});
 
 // Simple health check route
 app.get('/', (req, res) => {
